@@ -695,9 +695,9 @@ async function runAll(){
 
 /* ---- step 5: results ---- */
 let rk='total',rp='overview';
-const RPAGES=[['overview','Overall ranking'],['fellow','Fellowship odds'],['grads','Graduates'],['hours','Workload'],['region','Region and safety'],['map','Map']];
+const RPAGES=[['overview','Overall ranking'],['fscore','Fellowship score'],['fellow','Fellowship odds'],['grads','Graduates'],['hours','Workload'],['region','Region and safety'],['map','Map']];
 view.results=()=>{const ms=missing();if(ms.length)return `<h2>Some data is still missing</h2><p class="lead">The comparison opens once every item is filled in or marked unknown.</p><button class="btn pri" data-go="run">Go to missing data</button>`;
- const pages=RPAGES.filter(([k])=>k==='overview'||k==='map'||(k==='grads'?G('fellow'):G(k)));if(!pages.some(([k])=>k===rp))rp='overview';
+ const pages=RPAGES.filter(([k])=>k==='overview'||k==='map'||(k==='grads'||k==='fscore'?G('fellow'):G(k)));if(!pages.some(([k])=>k===rp))rp='overview';
  return `<h2>Results</h2><p class="lead">Every change re-ranks instantly.</p>${weightsHTML()}
  <div class="row" role="tablist" style="margin:18px 0 22px;border-bottom:1px solid var(--line);gap:0">${pages.map(([k,l])=>`<button role="tab" data-rp="${k}" aria-selected="${rp===k}" style="border:0;background:none;padding:12px 14px;min-height:44px;font-weight:600;border-bottom:3px solid ${rp===k?'var(--ink)':'transparent'};color:${rp===k?'var(--ink)':'var(--mute)'}">${esc(l)}</button>`).join('')}</div>
  <div id="rbody"></div>
@@ -951,7 +951,29 @@ function gBox(){const el=$('gBox');if(!el)return;if(MODE!=='api'){el.innerHTML='
 setInterval(()=>{if(MODE==='api'&&GG.tok&&!gOn()){GG.tok=null;gBox()}},60000);
 addEventListener('beforeunload',e=>{if(gOn()&&(GG.pending||GG.busy||gq.length)){gPush();e.preventDefault();e.returnValue=''}});
 
-function drawBody(){const el=$('rbody');if(!el)return;el.innerHTML=rp==='overview'?overviewHTML():{fellow:fellowPage,grads:gradPage,hours:hoursPage,region:regionPage,map:mapPage}[rp]();if(rp==='overview')drawOverview();if(rp==='map')mapInit()}
+/* ---- Fellowship score: how each program's fellowship score is built ---- */
+function fscorePage(){const sc=scoreAll(),subs=subsOn(),g=S.fsv={sort:'all',dir:'desc',det:'',...(S.fsv||{})};
+ const chip=(on,attr,label)=>`<button class="chipb ${on?'on':''}" ${attr} aria-pressed="${on}">${label}</button>`;
+ if(!subs.length)return GCSS+'<p class="lead">Choose at least one fellowship in Fine-tune → Fellowships that matter.</p>';
+ const lv=k=>(S.fw?.[k]||'off'),LVN={off:'off',light:'light',medium:'medium',heavy:'heavy'};
+ const parts=[['rate','Match rate'],['top',`Share of matches at ${tierName(topCut())}`],['toppc','Top-program matches per class'],['own','In-house pipeline'],['lowr','Matches with little research']];
+ const key=x=>g.sort==='all'?sc[x.id].fellow:sc[x.id].sub[g.sort];
+ const P=[...S.programs].sort((a,b)=>{const va=key(a),vb=key(b);return((va==null)-(vb==null))||(va!=null&&vb!=null?(g.dir==='asc'?va-vb:vb-va):0)});
+ const cell=v=>v==null?'<td class="n" style="color:var(--mute)">—</td>':`<td class="n"><div class="fsb"><i style="--w:${Math.max(0,Math.min(100,v))}%"></i><b>${fmt(v)}</b></div></td>`;
+ const th=(k,l)=>`<th class="n"><button class="fsh ${g.sort===k?'on':''}" data-fssort="${k}">${l}${g.sort===k?(g.dir==='asc'?' ↑':' ↓'):''}</button></th>`;
+ const main=`<div class="card"><div class="scroll"><table class="fst"><thead><tr><th>#</th><th>Program</th>${th('all','Fellowship score')}${subs.map(([s,w])=>th(s,`${esc(SUBNAME[s])}<small>weight ${esc(((LV.find(x=>x[0]===S.subs?.[s])||[])[1]||'').toLowerCase())}</small>`)).join('')}</tr></thead><tbody>
+ ${P.map((p,i)=>`<tr><td>${i+1}</td><td><span class="fsp">${logoImg(p,'lg')}<span>${esc(p.name)}</span></span></td>${cell(sc[p.id].fellow)}${subs.map(([s])=>cell(sc[p.id].sub[s])).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+ const how=`<div class="card gctl"><p style="margin:0;font-size:14px">The <b>fellowship score</b> (0–100) averages your chosen fellowships by their weight. Inside each fellowship, every part below is scored against the best program on your list (best = 100), then combined by its weight. Change any weight in <b>Fine-tune</b>.</p>
+ <div class="chips" style="margin-top:8px">${parts.map(([k,l])=>`<span class="chipb ${lv(k)==='off'?'':'on'}" style="cursor:default">${esc(l)}: ${esc(LVN[lv(k)]||lv(k))}</span>`).join('')}</div>
+ <div class="gline" style="margin-top:10px"><b>See the parts for</b><div class="chips">${chip(!g.det,'data-fsdet=""','None')}${subs.map(([s])=>chip(g.det===s,`data-fsdet="${s}"`,esc(SUBNAME[s]))).join('')}</div></div></div>`;
+ let det='';if(g.det&&subs.some(([s])=>s===g.det)){const s=g.det,st=S.programs.map(p=>[p,fstats(p,s)]);
+  const val={rate:o=>o.rate,top:o=>o.top,toppc:o=>o.topPC,own:o=>o.ownPC,lowr:o=>o.lowr};
+  det=`<h3 style="margin:24px 0 8px">${esc(SUBNAME[s])}: the parts of the score</h3><p class="note" style="margin:0 0 8px">Each value with its points (best program on your list = 100). Parts set to off are greyed and not counted.</p><div class="card"><div class="scroll"><table class="fst"><thead><tr><th>Program</th><th class="n">Score</th>${parts.map(([k,l])=>`<th class="n" style="${lv(k)==='off'?'opacity:.45':''}">${esc(l)}</th>`).join('')}</tr></thead><tbody>
+  ${st.sort((a,b)=>(sc[b[0].id].sub[s]??-1)-(sc[a[0].id].sub[s]??-1)).map(([p,o])=>{const mx=k=>Math.max(0,...st.map(([,q])=>q&&!q.none&&val[k](q)!=null?val[k](q):0));
+   return `<tr><td><span class="fsp">${logoImg(p,'lg')}<span>${esc(p.name)}</span></span></td>${cell(sc[p.id].sub[s])}${parts.map(([k])=>{if(!o||o.none)return `<td class="n" style="color:var(--mute)">${!o?'no data':'no graduates'}</td>`;const v=val[k](o),m=mx(k);return `<td class="n" style="${lv(k)==='off'?'opacity:.45':''}">${v==null?'—':fmt(v,v<10?1:0)+'%'}<small style="display:block;color:var(--mute)">${v==null?'look up first':m?fmt(v/m*100)+' pts':'0 pts'}</small></td>`}).join('')}</tr>`}).join('')}</tbody></table></div></div>`}
+ return GCSS+CMPCSS+`<style>.fst{width:100%;border-collapse:collapse;font-size:14px}.fst th,.fst td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}.fst th.n,.fst td.n{text-align:right}.fst th small{display:block;font-weight:400;color:var(--mute);font-size:11px}.fsh{all:unset;cursor:pointer;font-weight:600}.fsh.on{text-decoration:underline}.fsp{display:inline-flex;gap:8px;align-items:center}.fsb{display:inline-flex;gap:8px;align-items:center;justify-content:flex-end;min-width:120px}.fsb i{display:block;width:70px;height:8px;border-radius:4px;background:linear-gradient(90deg,#1D9E75 var(--w),var(--line) var(--w))}.fsb b{min-width:28px;text-align:right}</style>`+how+main+det}
+
+function drawBody(){const el=$('rbody');if(!el)return;el.innerHTML=rp==='overview'?overviewHTML():{fscore:fscorePage,fellow:fellowPage,grads:gradPage,hours:hoursPage,region:regionPage,map:mapPage}[rp]();if(rp==='overview')drawOverview();if(rp==='map')mapInit()}
 function overviewHTML(){const ks=CRIT.filter(([k])=>on(k));return `<details class="card" id="impEd" ${impEdOpen?'open':''}><summary>Your post-interview impressions</summary>${S.programs.map(impRow).join('')}<style>.improw{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.improw>span:first-child{font-weight:600}</style></details><div class="row" style="margin-bottom:12px">${[['total','Combined'],...ks].map(([k,l])=>`<button class="btn sm ${rk===k?'pri':''}" data-rk="${k}">${esc(l)}</button>`).join('')}<span style="flex:1"></span><button class="btn sm" data-dl="csv">Download CSV</button><button class="btn sm" data-dl="json">Download backup</button><button class="btn sm" data-dl="copy">Copy CSV</button></div>
  ${ICCSS}${icLegend()}<div id="pod" class="pod"></div><div style="display:grid;grid-template-columns:minmax(0,2.4fr) minmax(320px,1fr);gap:32px" class="rcols"><div id="rtab"></div>
  <div class="card"><h3 style="font-size:21px">My rank list</h3><p class="note" id="myNote"></p><div class="row" style="margin:6px 0 10px"><button class="btn sm" id="adopt">Copy order from scores</button><button class="btn sm" id="clr">Clear</button></div><ol id="my" style="list-style:none;padding:0;margin:0"></ol></div></div>
@@ -999,6 +1021,8 @@ after.results=()=>{if(!$('rbody'))return;drawBody();const M=$('main');
   if(t.dataset.imp){impClick(t);drawBody();return}
   if(t.dataset.gsub){const g=gs(),k=t.dataset.gsub;g.subs=g.subs.includes(k)?g.subs.filter(x=>x!==k):[...g.subs,k];changed();drawBody();return}
   if(t.dataset.gs){await gsClick(t);return}
+  if(t.dataset.fssort){const g=S.fsv;if(g.sort===t.dataset.fssort)g.dir=g.dir==='asc'?'desc':'asc';else{g.sort=t.dataset.fssort;g.dir='desc'}changed();drawBody();return}
+  if(t.dataset.fsdet!=null){S.fsv.det=t.dataset.fsdet;changed();drawBody();return}
   if(t.dataset.fosp){fo().sp=t.dataset.fosp;changed();drawBody();return}
   if(t.dataset.fosort){fo().sort=t.dataset.fosort;changed();drawBody();return}
   if(t.dataset.fodir){fo().dir=t.dataset.fodir;changed();drawBody();return}
