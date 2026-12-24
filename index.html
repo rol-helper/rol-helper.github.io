@@ -44,7 +44,6 @@ body.slim .top .wrap{padding-top:14px}body.slim .top h1{font-size:26px}body.slim
 </style>
 <header class="top"><div class="wrap">
  <h1>ROL Helper</h1>
- <p>Rank your residency programs by what matters to you.</p>
  <p class="save" id="saveState">Starting…</p>
  <div id="keyBox"></div><div id="gBox"></div>
  <nav class="steps" id="steps" aria-label="Steps"></nav>
@@ -1147,7 +1146,7 @@ function loadKey(){try{API.key=localStorage.getItem('rrw-key')||'';API.model=loc
 function keyBox(){const el=$('keyBox');if(!el)return;if(MODE!=='api'){el.innerHTML='';return}const u=API.usage;
  if(API.key&&!keyEdit){el.innerHTML=`<div class="kb ok-k"><span><b>Your API key is set</b> (ending ${esc(API.key.slice(-4))}) · ${esc((MODELS.find(m=>m[0]===API.model)||[,API.model])[1])}<br><small>This session: ${u.calls} requests, ${u.search} web searches, ${fmt(u.inTok)} input and ${fmt(u.outTok)} output tokens. Costs show at <a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a>.</small></span><span class="row" style="gap:6px"><button class="btn sm" id="kChange">Change</button><button class="btn sm" id="kForget">Forget key</button></span></div>`;
   $('kChange').onclick=()=>{keyEdit=true;keyBox()};$('kForget').onclick=()=>{API.key='';try{localStorage.removeItem('rrw-key')}catch(e){}keyBox();render()};return}
- el.innerHTML=`<div class="kb"><h3 style="font-size:20px;margin-bottom:6px">This copy needs your own Claude API key</h3><p style="margin:0 0 8px">Outside claude.ai, Claude runs on your own Anthropic API account. Create a key at <a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a> (billed separately from a Claude Pro or Max subscription; web search must be turned on in the Console). Give the key a monthly spend limit.</p>
+ el.innerHTML=`<div class="kb"><h3 style="font-size:20px;margin-bottom:6px">This service needs Claude API key</h3><p style="margin:0 0 8px">Create a key at <a href="https://console.anthropic.com/" target="_blank" rel="noopener">console.anthropic.com</a> (billed separately from a Claude Pro or Max subscription; web search must be turned on in the Console).</p>
  <div class="row"><input class="in" id="kIn" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" style="flex:1 1 260px" aria-label="Anthropic API key"><select class="in" id="kModel" style="flex:0 1 300px" aria-label="Model">${MODELS.map(([v,l])=>`<option value="${v}" ${API.model===v?'selected':''}>${l}</option>`).join('')}</select></div>
  <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="kRem"> Remember the key on this device (leave unticked on a shared computer)</label>
  <div class="row"><button class="btn pri" id="kSave">Check and use this key</button>${API.key?'<button class="btn" id="kCancel">Cancel</button>':''}<span id="kMsg" class="note" style="color:inherit"></span></div>
