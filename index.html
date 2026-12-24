@@ -902,7 +902,7 @@ async function gsClick(t){const v=t.dataset.gs;
  catch(e){toast(e?.code==='no_mcp'?'Google Drive and Google Sheets need to be connected to Claude, and allowed for this app.':'Google said: '+(e?.message||'something went wrong'));drawBody()}}
 
 /* ---- Google sign-in sync for the hosted copy: a sheet in the user's Drive keeps a full copy of the work (Backup tab) and a log of graduate lookups (Lookups tab) ---- */
-const GCID_BAKED='';
+const GCID_BAKED='887178827555-7urf9ljoi49uqp450dbsuuo4l8o7phk5.apps.googleusercontent.com';
 const GSCOPE='https://www.googleapis.com/auth/drive.file';
 const GG={tok:null,exp:0,client:null,busy:false,err:'',last:'',sid:null,pushT:null,pending:false};
 const gcid=()=>{if(GCID_BAKED)return GCID_BAKED;try{return localStorage.getItem('rrw-gcid')||''}catch(e){return ''}};
