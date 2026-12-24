@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Residency rank wizard</title>
+<title>ROL Helper</title>
 <meta name="claude:search" content="A step-by-step wizard for ranking internal medicine residency programs before the Match. You search and pick programs from a built-in list, paste or upload each program's fellowship match results, and Claude gathers workload, rotation schedule and regional data, then you adjust weights on the results page and the ranking updates instantly. Black and white with a mint highlight, like a checklist.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -43,7 +43,7 @@ body.slim .top .wrap{padding-top:14px}body.slim .top h1{font-size:26px}body.slim
 .abim.bad{color:#A32D2D;font-weight:600}
 </style>
 <header class="top"><div class="wrap">
- <h1>Residency rank wizard</h1>
+ <h1>ROL Helper</h1>
  <p>Rank your residency programs by what matters to you.</p>
  <p class="save" id="saveState">Starting…</p>
  <div id="keyBox"></div><div id="gBox"></div>
@@ -862,14 +862,14 @@ const GCSS=`<style>.gctl{display:grid;gap:10px}.gline{display:grid;grid-template
 .pl{display:inline-block;font:600 11px Inter,sans-serif;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:1px}.pl.home{background:#EEEDFE;color:#3C3489}.pl.near{background:#E1F5EE;color:#085041}.pl.away{background:#FBEAF0;color:#72243E}.gpl{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}.gpl .pl{margin-left:0;font-size:12px;padding:2px 8px}.gmore>summary{cursor:pointer;font-size:13px;font-weight:600;margin:4px 0 8px}</style>`;
 
 /* ---- Google Sheets log: every graduate lookup is appended as a row to a sheet in the viewer's own Google Drive ---- */
-const GSH_TITLE='Residency rank wizard - graduate lookups';
+const GSH_TITLE='ROL Helper - graduate lookups',GSH_OLD='Residency rank wizard - graduate lookups';
 const GSH_HEAD=['Logged at','Program','Program code','Fellowship','Match year','Destination','Graduate','Medical school','Country','AMG / IMG','Articles before','Abstracts before','Talks before','Articles during','Abstracts during','Talks during','Standout','Sources','Profile data (for restore)'];
 let MCPNS,gq=[],gT=null,gBusy=false,gErr='';
 async function mcpNS(){if(MODE!=='claude')return null;if(MCPNS===undefined){try{MCPNS=await window.claude?.use?.('mcp')||null}catch(e){MCPNS=null}}return MCPNS}
 async function tool(srv,name,input){const m=await mcpNS();if(!m)throw{code:'no_mcp',message:'Google connectors are not available in this view.'};const s=await m.server(srv);return await s[name](input)}
 const gsUrl=id=>`https://docs.google.com/spreadsheets/d/${id}/edit`;
 async function gsEnsure(create=true){const g=S.gsheet||{};if(g.id)return g.id;
- const r=await tool('Google Drive','search_files',{query:`title = '${GSH_TITLE}' and trashed = false`,excludeContentSnippets:true,pageSize:5});
+ const r=await tool('Google Drive','search_files',{query:`(title = '${GSH_TITLE}' or title = '${GSH_OLD}') and trashed = false`,excludeContentSnippets:true,pageSize:5});
  const f=(r?.files||[]).find(x=>/spreadsheet/.test(x.mimeType||''));let id=f?.id;
  if(!id){if(!create)return null;const c=await tool('Google Drive','create_file',{title:GSH_TITLE,textContent:GSH_HEAD.map(h=>`"${h}"`).join(',')+'\n',contentMimeType:'text/csv'});id=c?.id||c?.file?.id;if(!id)throw{message:'Google Drive did not return the new sheet.'}}
  S.gsheet={...g,id};changed();return id}
@@ -920,7 +920,7 @@ async function gF(url,o={}){if(!gOn())throw{code:'g_auth',message:'Google sign-i
  const j=await r.json().catch(()=>({}));if(!r.ok)throw{message:j?.error?.message||('Google error '+r.status)};return j}
 const SH='https://sheets.googleapis.com/v4/spreadsheets/';
 async function gSheetId(){if(GG.sid)return GG.sid;let id=null;try{id=localStorage.getItem('rrw-gsid')}catch(e){}
- const q=encodeURIComponent(`name = '${GSH_TITLE}' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false`);
+ const q=encodeURIComponent(`(name = '${GSH_TITLE}' or name = '${GSH_OLD}') and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false`);
  const L=await gF(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,modifiedTime)&pageSize=10`);
  if(!(L.files||[]).some(f=>f.id===id))id=L.files?.[0]?.id||null;
  if(!id){const c=await gF('https://sheets.googleapis.com/v4/spreadsheets',{method:'POST',body:JSON.stringify({properties:{title:GSH_TITLE},sheets:[{properties:{title:'Lookups'}},{properties:{title:'Backup'}}]})});id=c.spreadsheetId;
@@ -1022,7 +1022,7 @@ after.results=()=>{if(!$('rbody'))return;drawBody();const M=$('main');
   if(t.id==='tReset'){S.topsBy={...(S.topsBy||{}),[sys()]:null};changed();topEdOpen=true;render();return}
   if(t.id==='resetW'){const f=fresh();for(const k of['w','subs','fw','cut','yrs','ww','rw','noData'])S[k]=JSON.parse(JSON.stringify(f[k]));changed();render();return}
   if(t.dataset.rk){rk=t.dataset.rk;drawBody();return}if(t.dataset.mv){move(t.closest('li').dataset.id,+t.dataset.mv);return}if(t.id==='adopt'){S.order=rankBy(scoreAll(),'total').map(p=>p.id);changed();drawOverview();return}if(t.id==='clr'){S.order=null;changed();drawOverview();return}
-  if(t.dataset.dl==='csv')download('residency-ranking-'+today()+'.csv',toCSV(rows()));if(t.dataset.dl==='json')download('residency-ranking-backup-'+today()+'.json',JSON.stringify(S,null,1));if(t.dataset.dl==='copy'){try{await navigator.clipboard.writeText(toCSV(rows()));toast('CSV copied')}catch(x){toast('Copy was blocked')}}};
+  if(t.dataset.dl==='csv')download('rol-helper-'+today()+'.csv',toCSV(rows()));if(t.dataset.dl==='json')download('rol-helper-backup-'+today()+'.json',JSON.stringify(S,null,1));if(t.dataset.dl==='copy'){try{await navigator.clipboard.writeText(toCSV(rows()));toast('CSV copied')}catch(x){toast('Copy was blocked')}}};
 };
 
 /* ---- comparison pages ---- */
